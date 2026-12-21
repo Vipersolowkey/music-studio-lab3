@@ -1,0 +1,11 @@
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:1280,height:850}});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle'});
+ const arena=page.locator('#arena');const cards=arena.locator('.drop-card');const ticket=cards.nth(0);await ticket.getByRole('button',{name:'Nhận ngay ↗'}).waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('.drop-card .claim-btn').disabled);
+ await ticket.getByRole('button',{name:'Nhận ngay ↗'}).click();await ticket.getByRole('button',{name:'Đã nhận'}).waitFor();assert.match(await ticket.innerText(),/7 \/ 8/);
+ const crate=cards.nth(1);await crate.getByRole('button',{name:'Mô phỏng hết hàng trên server'}).click();await crate.getByRole('button',{name:'Nhận ngay ↗'}).click();await arena.getByText(/409 Conflict/).waitFor();assert.match(await crate.innerText(),/12 \/ 12/);await arena.getByRole('button',{name:'↻ Đồng bộ tồn kho'}).click();await crate.getByRole('button',{name:'HẾT HÀNG'}).waitFor();
+ await arena.getByLabel('Sắp xếp').selectOption('kills');assert.match(await arena.locator('tbody tr').first().innerText(),/Cerberus/);await arena.getByLabel('Tìm đội').fill('Roy');assert.equal(await arena.locator('tbody tr').count(),1);await arena.getByLabel('Lọc theo đội').selectOption('ces');assert.ok((await arena.locator('.feed-row').count())<20);const feed=arena.locator('.feed-scroll');await feed.evaluate(e=>{e.scrollTop=520});await page.waitForTimeout(50);assert.ok((await feed.locator('.feed-row').count())<20);assert.equal(errors.length,0,errors.join('\n'));
+ const mobile=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await mobile.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});await mobile.locator('#arena').scrollIntoViewIfNeeded();assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);await mobile.close();console.log('PASS: Chrome desktop claims, 409 rollback, resync, sorting, filtering, virtual feed; mobile viewport overflow');
+}finally{await browser.close()}
